@@ -9,16 +9,29 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        TabView{
+            NavigationStack{
+                HomeView()
+            }.tabItem {
+                Label("Home", systemImage: "house")
+            }
+            NavigationStack{
+                SearchView()
+            }.tabItem {
+                Label("Search", systemImage: "magnifyingglass")
+            }
+            NavigationStack{
+                WatchlistView()
+            }
+            .tabItem {
+                Label("Watchlist", systemImage: "binoculars")
+            }
         }
-        .padding()
     }
 }
 
 #Preview {
     ContentView()
 }
+
+
