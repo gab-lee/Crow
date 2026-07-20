@@ -43,10 +43,20 @@ matches what's actually in it (no stray/misnamed files).
 no warnings.
 
 **Self-check:**
-- [ ] Fresh clone builds with zero errors, zero warnings.
-- [ ] `Views/ShowDetailViewModel.swift` naming collision resolved.
-- [ ] `approach.md` either filled in or removed, so there's one source of
-      truth for direction (`Guide/`).
+- [ ] Fresh clone builds with zero errors, zero warnings — not yet
+      verified in this environment (no Xcode/simulator here); verify on
+      your Mac.
+- [x] `Views/ShowDetailViewModel.swift` naming collision resolved — the
+      file is now `Views/ShowDetailView.swift`, and `ShowDetailViewModel`
+      correctly lives in `ViewModels/`.
+- [x] `approach.md` removed — the README was rewritten with real project
+      scope instead.
+
+> **Status (as of the latest push):** Circle 0 is essentially done. One
+> new hygiene gap: `.gitignore` only excludes `Config.plist` —
+> `crow/.DS_Store`, `crow/crow/.DS_Store`, and
+> `UserInterfaceState.xcuserstate` all got committed. None of those
+> should be tracked (see `NEXT_STEPS.md`).
 
 ---
 
@@ -86,9 +96,17 @@ reference, watched date, rating/notes), plus a small `#Preview` or unit
 test that constructs one of each and prints it.
 
 **Self-check:**
-- [ ] `Show` and `Entry` compile and conform to `Identifiable` + `Codable`.
-- [ ] You can explain out loud why each field is on the model it's on.
-- [ ] At least one test (or preview) instantiates both types.
+- [x] `Show` compiles and conforms to `Identifiable` + `Codable`, with
+      `CodingKeys` mapping TMDB's snake_case (`poster_path`, `media_type`)
+      — exactly the nuance flagged above, handled correctly.
+- [ ] `Entry` — sidestepped rather than resolved. `Models/Entry.swift` is
+      still an empty stub; the "watched/queued" record is instead the
+      Core Data entity `WatchlistEntry` (see Circle 3), used directly by
+      `CoreDataService`/`DataService`. That's a legitimate design choice,
+      but it means there's no plain-Swift-struct view of an entry
+      independent of Core Data — worth a deliberate decision (see
+      `NEXT_STEPS.md`) rather than leaving `Entry.swift` stale.
+- [x] `Show` is exercised in a `#Preview` (`ShowDetailView.swift`).
 
 ---
 
@@ -121,11 +139,25 @@ the real TMDB API and returns `[Show]`, callable from a scratch/test
 target or a temporary debug button.
 
 **Self-check:**
-- [ ] A real network call returns real decoded `Show` values.
-- [ ] API key is read from a config/secrets file that's git-ignored, not
-      hardcoded in source.
-- [ ] Network failures (no internet, bad response) are handled, not just
-      the happy path.
+- [x] A real network call returns real decoded `Show` values —
+      `TMDBService.searchShows` hits `search/multi` and decodes into
+      `[Show]` via `TMDBResponse`.
+- [x] API key is read from a git-ignored config (`Config.swift` reads
+      `TMDB_API_KEY` from a bundled plist, and that plist is git-ignored)
+      — but double check the exact filename: `Config.swift` looks for a
+      bundle resource named `config.plist` (lowercase), while
+      `.gitignore` lists `crow/crow/App/Config.plist` (capital C).
+      Resource lookups are case-sensitive at runtime even when your
+      filesystem isn't — confirm the actual file in Xcode matches what
+      `Bundle.main.url(forResource:)` is asking for.
+- [ ] Network failures are **not yet handled** — this is the exact
+      "one throws bucket" nuance above, but worse: in
+      `TMDBService.searchShows`, both `guard let data = data else { return }`
+      and `guard error == nil else { return }` return *without calling
+      `completion`*. On a failed request, `SearchViewModel.isLoading`
+      never flips back to `false` — the UI is stuck "loading" forever
+      with no error shown. Real, reproducible bug (turn off networking
+      and search) — see `NEXT_STEPS.md`.
 
 ---
 
@@ -156,12 +188,24 @@ usually wrapped behind a service rather than called straight from views.
 list still shows it.
 
 **Self-check:**
-- [ ] Save/fetch/delete all work through `CoreDataService`, not ad hoc
-      `NSManagedObjectContext` calls scattered around the app.
-- [ ] Data survives a full app termination + relaunch.
-- [ ] `DataService` cleanly composes `TMDBService` (remote) +
-      `CoreDataService` (local) so ViewModels only ever talk to
-      `DataService`.
+- [x] Save/fetch/delete/update all go through `CoreDataService`
+      (`saveShow`, `fetchWatchlistEntries`, `deleteWatchlistEntry`,
+      `updateWatchlistEntry`) — no ad hoc context calls elsewhere.
+- [ ] Data surviving a full relaunch is implemented but not yet verified
+      by actually killing and reopening the app.
+- [x] `DataService` composes `TMDBService` + `CoreDataService` correctly —
+      ViewModels only ever call `DataService`.
+
+> **Gap worth flagging now, not later:** the README promises "CoreData +
+> CloudKit for storage," which matters a lot here since Crow's whole
+> premise is a *shared* log between two people. `PersistenceController`
+> currently uses a plain `NSPersistentContainer`, not
+> `NSPersistentCloudKitContainer` — there's no sync wired up yet. That's a
+> Circle 3/4 boundary decision, not a bug, but it's the kind of thing
+> that's much cheaper to add now (matching `WatchlistEntry`'s Core Data
+> model to CloudKit's constraints — e.g. all attributes must be optional
+> or have defaults, no non-optional relationships) than after Circle 4's
+> UI is built on top of it.
 
 ---
 
@@ -195,13 +239,37 @@ views, MVVM data flow (View → ViewModel → DataService → back).
 to the watchlist or log an entry, see it reflected on Home.
 
 **Self-check:**
-- [ ] Every ViewModel is unit-testable independent of its View (no view
-      logic leaking into the ViewModel, no business logic leaking into the
-      View).
-- [ ] The four screens are reachable via real navigation, not previews
-      only.
-- [ ] Loading and empty states are handled (search with no results, first
-      launch with an empty watchlist).
+- [ ] No unit tests exist yet for any ViewModel (no test target in the
+      project so far).
+- [x] Navigation is real, not previews-only: `ContentView`'s `TabView`
+      wires Home/Search/Watchlist, and `SearchView` → `ShowDetailView` via
+      `NavigationLink`. Note `HomeView` and `WatchlistView` are still
+      literally "Hello, World!" placeholders — reachable, not built.
+- [ ] Loading/empty states are not handled yet: `SearchViewModel.isLoading`
+      exists but `SearchView` never reads it (no spinner/empty-results
+      state), and `WatchlistView` has no content at all yet.
+
+> **Two real bugs found in `ShowDetailView.swift` while reviewing this
+> circle** — good examples of the `@Published`/ownership nuances above,
+> not hypothetical ones:
+> 1. `.onAppear { var watchlistEntry = viewModel.fetchWatchlistEntry() }`
+>    assigns into a **local** `var`, not `viewModel.watchlistEntry` (the
+>    actual `@Published` property the view reads below). The fetch result
+>    is discarded — so the "already in your watchlist" branch can never
+>    render, even for a show you've already added. Should be
+>    `viewModel.watchlistEntry = viewModel.fetchWatchlistEntry()`.
+> 2. There are two "Add" buttons: one inside the
+>    `if let entry = viewModel.watchlistEntry { ... } else { Button("Add") ... }`
+>    block, and a second, unconditional `Button("Add")` right below it
+>    that opens the same status-picker sheet. Looks like leftover code
+>    from before the conditional was added — worth deleting one.
+>
+> Also worth noting: `SearchViewModel`/`TMDBService` use a completion-
+> handler + manual `DispatchQueue.main.async` rather than `async`/`await`
+> — a perfectly valid alternative to the pattern described in Circle 2's
+> nuances, just flagging that the code took the callback route, so the
+> "mark ViewModels `@MainActor`" advice above doesn't directly apply here
+> (the manual dispatch is doing that job instead).
 
 ---
 

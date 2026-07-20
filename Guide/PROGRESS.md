@@ -1,62 +1,92 @@
 # Progress Snapshot
 
-_Last updated: 2026-07-20_
+_Last updated: 2026-07-20 (after "added persistence" / "added gitignore" /
+"udpate" commits on `main`)_
 
-## Stage: Ideation → early scaffold
+## Stage: Ideation → Circle 0–1 done, Circle 2–3 mostly done, Circle 4 started
 
-`README.md` says "Ideation." That's accurate for the *logic* — the Xcode
-project has been scaffolded with the intended MVVM architecture, but almost
-every file is still an empty stub (just the Xcode header comment and an
-`import Foundation`/`import SwiftUI`). Nothing is implemented yet.
+The README's scope is now concrete: Crow is a **shared** watch log (you +
+your wife) with search, quick logging of watched/queued shows, lightweight
+rating/notes, and CoreData + CloudKit storage. Real, working code now
+exists for search, persistence, and one full screen — this is well past
+plain scaffolding.
 
-## What exists
+## What's implemented
 
 ```
-crow/crow.xcodeproj/            Xcode project, opens and builds
-crow/crow/App/crowApp.swift     @main entry point, loads ContentView() — implemented
+crow/crow/App/
+  Config.swift                 reads TMDB_API_KEY from a bundled plist — implemented
+  WatchStatus.swift             enum: queued / watching / paused / watched — implemented
+  crowApp.swift                 @main entry point — implemented (unchanged)
 crow/crow/Models/
-  Show.swift                    empty stub
-  Entry.swift                   empty stub
+  Show.swift                    Identifiable + Codable, snake_case CodingKeys — implemented
+  Entry.swift                   still an empty stub — see "Open question" below
 crow/crow/ViewModels/
-  HomeViewModel.swift           empty stub
-  SearchViewModel.swift         empty stub
-  ShowDetailViewModel.swift     empty stub
+  SearchViewModel.swift          query/results/isLoading, calls DataService — implemented
+  ShowDetailViewModel.swift      show + watch status + save/fetch — implemented
+                                 (this used to be misfiled under Views/ — fixed)
+  HomeViewModel.swift            still an empty stub
 crow/crow/Views/
-  ContentView.swift             empty stub
-  HomeView.swift                empty stub
-  SearchView.swift              empty stub
-  WatchlistView.swift           empty stub
-  ShowDetailViewModel.swift     stray duplicate filename — this is a View file
-                                 named like a ViewModel; needs cleanup (see
-                                 NEXT_STEPS.md)
+  ContentView.swift              TabView: Home / Search / Watchlist — implemented
+  SearchView.swift                live search field + results list — implemented
+  ShowDetailView.swift            poster/title/overview + add-to-watchlist sheet — implemented,
+                                  has a real bug (see below)
+  HomeView.swift                  still "Hello, World!" placeholder
+  WatchlistView.swift             still "Hello, World!" placeholder
 crow/crow/Services/
-  DataService.swift             empty stub
-  CoreDataService.swift         empty stub
-  TMDBService.swift             empty stub
-crow/crow/Resources/Assets.xcassets/   default asset catalog only
-approach.md                     empty
+  TMDBService.swift               URLSession-based search/multi call — implemented,
+                                  has a real bug on failure (see below)
+  CoreDataService.swift           save/fetch/delete/update on WatchlistEntry — implemented
+  DataService.swift               composes TMDBService + CoreDataService — implemented
+crow/crow/Persistence/
+  PersistenceController.swift     NSPersistentContainer("CrowModel") — implemented,
+                                  not yet CloudKit-backed (see below)
+crow/crow/CrowModel.xcdatamodeld/ WatchlistEntry entity: id, title, mediaType, posterPath,
+                                  status, rating, notes — implemented
 ```
 
-## What the architecture implies (from naming, not yet from code)
+Detailed per-circle status (what's checked off, what's not, and why) now
+lives in `LEARNING_PATH.md` — this file is the summary, that file is the
+source of truth per circle.
 
-- **Data model**: a `Show` (a TV/movie the user has watched or wants to
-  watch) and an `Entry` (probably a log record — when it was watched,
-  rating, notes).
-- **Networking**: `TMDBService` — this is going to call [The Movie Database
-  API](https://www.themoviedb.org/documentation/api) for show/movie
-  metadata and search.
-- **Persistence**: `CoreDataService` — local storage, so the watchlist and
-  watch history survive app restarts, offline-first.
-- **`DataService`**: likely a facade combining `TMDBService` (remote) and
-  `CoreDataService` (local) so ViewModels don't talk to either directly.
-- **Screens**: Home (dashboard), Search (find a show/movie to add), Watch
-  list (things not yet watched), Show Detail (per-show view + logging an
-  entry).
+## Real bugs found while reviewing this push
 
-## Known issues to clear before building further
+1. **`ShowDetailView.swift`** — `.onAppear` assigns the fetched watchlist
+   entry into a throwaway local `var` instead of `viewModel.watchlistEntry`
+   (the actual `@Published` property the view reads). Net effect: the
+   "already in your watchlist" state never renders, even for a show
+   that's already saved. There's also a leftover duplicate "Add" button.
+2. **`TMDBService.searchShows`** — on a failed request (no data, or an
+   error), the function returns without ever calling `completion`. That
+   leaves `SearchViewModel.isLoading` stuck at `true` forever with no
+   error surfaced — a real user-visible bug (e.g. searching with no
+   network just spins indefinitely).
 
-- `crow/crow/Views/ShowDetailViewModel.swift` — filename collides with the
-  real `ShowDetailViewModel` in `ViewModels/`. Confirm what this file is
-  meant to be (likely `ShowDetailView.swift`) and rename it.
-- `approach.md` at the repo root is empty — decide whether it's still
-  needed now that `Guide/` exists, or fold its intent into `Guide/README.md`.
+## Open questions worth deciding soon
+
+- **`Entry.swift`** is an empty stub. The "watched/queued" record is
+  currently the Core Data entity `WatchlistEntry`, used directly by
+  `CoreDataService`. Decide: keep `Entry.swift` as a lightweight
+  Core-Data-independent struct (useful for previews/tests without a
+  persistent store), or delete it since `WatchlistEntry` covers the need.
+- **CloudKit.** The README commits to "CoreData + CloudKit for storage,"
+  which is central to the shared-with-my-wife premise, but
+  `PersistenceController` is a plain `NSPersistentContainer` today, not
+  `NSPersistentCloudKitContainer`. Worth wiring up before Circle 4's UI
+  goes much further, since CloudKit constrains the Core Data model
+  (optional attributes, no non-optional relationships) and retrofitting
+  is more painful than building it in.
+- **`Config.swift`/`Config.plist` filename casing.** `Config.swift` asks
+  `Bundle.main` for a resource named `config.plist` (lowercase `c`);
+  `.gitignore` references `crow/crow/App/Config.plist` (capital `C`).
+  Bundle resource lookups are case-sensitive at runtime — worth confirming
+  the actual bundled filename matches exactly, or this is a
+  `fatalError("Missing API Key")` waiting to happen on a case-sensitive
+  build.
+
+## Repo hygiene
+
+- `.gitignore` currently only excludes `crow/crow/App/Config.plist`.
+  `crow/.DS_Store`, `crow/crow/.DS_Store`, and
+  `UserInterfaceState.xcuserstate` got committed in this push — none of
+  those should be tracked (see `NEXT_STEPS.md`).

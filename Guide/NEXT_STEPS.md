@@ -1,43 +1,66 @@
 # Next Steps
 
-Concrete, in order, starting from where `crow/` actually sits today (all
-files scaffolded, none implemented — see `PROGRESS.md`). This is Circle 0
-and the start of Circle 1 from `LEARNING_PATH.md`.
+Updated after the "added persistence" / "added gitignore" / "udpate"
+commits. Circle 0 and most of Circle 1–3 landed for real; this list picks
+up from there. See `PROGRESS.md` for the full state and `LEARNING_PATH.md`
+for the per-circle checklists these map to.
 
-## Right now
+## Fix first (real bugs, small diffs)
 
-1. **Resolve the `ShowDetailViewModel.swift` naming collision** in
-   `crow/crow/Views/`. Open it, confirm it's actually a View, rename the
-   file to `ShowDetailView.swift` (and the type inside it, if it's also
-   misnamed).
-2. **Decide `approach.md`'s fate.** It's empty at the repo root now that
-   `Guide/` exists as the source of truth. Either delete it or repurpose
-   it as a short pointer (`See Guide/README.md`).
-3. **Get a TMDB API key** (free, from themoviedb.org) and add a
-   git-ignored config for it now, before any networking code exists —
-   easier to build the habit than retrofit it. Add the config file/pattern
-   to `.gitignore` in the same commit.
+1. **`ShowDetailView.swift`** — in `.onAppear`, change
+   `var watchlistEntry = viewModel.fetchWatchlistEntry()` to
+   `viewModel.watchlistEntry = viewModel.fetchWatchlistEntry()` so the
+   "already in watchlist" branch actually renders. Also remove the
+   duplicate, unconditional second "Add" button.
+2. **`TMDBService.searchShows`** — the `guard let data = data else { return }`
+   and `guard error == nil else { return }` branches need to call
+   `completion([])` (or a proper error type once you introduce one)
+   before returning, otherwise `SearchViewModel.isLoading` never resets
+   on failure.
+3. **Confirm the `Config.plist` filename casing** matches exactly what
+   `Bundle.main.url(forResource: "config", withExtension: "plist")` is
+   asking for — rename one side so they agree, before this becomes a
+   `fatalError` on a machine with different case-sensitivity behavior.
 
-## Circle 1 (data models)
+## Repo hygiene
 
-4. Define `Show` in `Models/Show.swift`: fields you actually need (id,
-   title, poster path/URL, overview, release/air date) — check the real
-   TMDB API response shape first rather than guessing.
-5. Define `Entry` in `Models/Entry.swift`: how a watch is logged (which
-   show, when watched, rating/notes — whatever Crow's core loop needs).
-6. Add a quick SwiftUI `#Preview` or a unit test target that constructs
-   one of each and confirms they compile and hold data correctly.
+4. Add `*.DS_Store`, `xcuserdata/`, and `*.xcuserstate` to `.gitignore`,
+   then `git rm --cached` the already-tracked `crow/.DS_Store`,
+   `crow/crow/.DS_Store`, and `UserInterfaceState.xcuserstate`.
 
-## After that
+## Decide, then act
 
-Move to Circle 2 in `LEARNING_PATH.md` (networking via `TMDBService`).
-Don't start Circle 2 until Circle 1's self-check in `LEARNING_PATH.md` is
-fully checked off.
+5. **`Entry.swift`** — decide whether it stays (as a Core-Data-independent
+   struct, useful for previews/tests) or goes (since `WatchlistEntry`
+   already covers the record). Either way, stop leaving it as a dangling
+   empty stub.
+6. **CloudKit.** The README commits to CoreData + CloudKit, which matters
+   for the shared-log premise. Migrate `PersistenceController` from
+   `NSPersistentContainer` to `NSPersistentCloudKitContainer`, and check
+   the `WatchlistEntry` model against CloudKit's constraints (attributes
+   need defaults/optionality) before Circle 4's UI is built out further
+   on top of the current local-only store.
+
+## Circle 4 (continue)
+
+7. Build out `HomeView`/`HomeViewModel` and `WatchlistView` for real —
+   both are still "Hello, World!" placeholders. `WatchlistView` should
+   read from `DataService.fetchWatchlistEntries()`.
+8. Wire `SearchViewModel.isLoading` into `SearchView` (a spinner) and add
+   an empty-results state; `WatchlistView` needs an empty-watchlist state
+   too.
+9. Once Home/Watchlist are real, re-run Circle 4's self-check in
+   `LEARNING_PATH.md` — most of it should be close.
+
+## Circle 5 (not started)
+
+10. No test target exists yet. Once Circle 4 settles, add one and start
+    with `SearchViewModel`/`ShowDetailViewModel` — they're pure logic with
+    an injectable `DataService`, straightforward to test in isolation.
 
 ## Housekeeping
 
-- No `Guide/PROGRESS.md` update should be more than a session or two
-  stale — update it whenever a circle's deliverable lands.
-- If TMDB API scope/pricing/rate limits turn out to be a blocker, note it
-  here before working around it, so the constraint is visible next time
-  this file is read.
+- Keep `PROGRESS.md` no more than a session or two stale — it's the
+  written record for exactly the kind of drift this update just went
+  through (Guide said "empty stub," code had already moved to
+  persistence + a working search screen).
