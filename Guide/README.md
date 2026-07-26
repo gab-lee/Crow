@@ -19,8 +19,6 @@ anyway. The goal is proficiency through reps, not checking a box.
   turn in, function signature(s) required, spec, allowed/forbidden
   constructs, test cases (your self-graded moulinette), and a
   Swift-specific nuance.
-- **`NEXT_STEPS.md`** — practical notes on actually doing the redo:
-  suggested order, and pitfalls worth knowing about going in.
 
 ## Roadmap
 
