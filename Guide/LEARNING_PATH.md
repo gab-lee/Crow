@@ -1,318 +1,353 @@
-# Learning Path
+# Learning Path — Exercises
 
-Modeled on 42's circle structure: each circle is a small, self-contained
-project. You don't move to the next circle until the current one's
-self-check passes — same discipline as the Moulinette, just self-applied
-since there's no peer/grader here. No lectures, no tutorials to follow
-step-by-step — the goal at each circle is a working deliverable, and you
-look things up (Apple docs, Swift docs) as you hit blockers, the way you'd
-pull curriculum PDFs at 42 only when stuck.
+Structured like a 42 project subject: a sequence of numbered exercises
+(`ex00`, `ex01`, ...), each turning in one file and requiring one or more
+specific functions with a fixed signature. No lectures — you look things
+up (Apple docs, Swift docs) when you hit a wall on a given exercise, the
+way you'd pull curriculum PDFs at 42 only when stuck. You don't move to
+the next exercise until the current one's **Status** would honestly read
+✅.
 
-Each circle lists: **Goal**, **Concepts you'll pick up**, **Swift
-nuances** (language-specific gotchas that matter at that stage — Swift
-has a lot of these, and they're the kind of thing that's obvious in
-hindsight but costs an afternoon the first time), **Deliverable**
-(something you can actually run and show), and **Self-check** (don't
-advance until every box is true).
-
----
-
-## Circle 0 — Foundations & clean scaffold
-
-**Goal:** the project builds, runs on a simulator, and the file layout
-matches what's actually in it (no stray/misnamed files).
-
-**Concepts:** Xcode project structure, SwiftUI app lifecycle (`@main`,
-`Scene`, `WindowGroup`), Swift file/module conventions.
-
-**Swift nuances:**
-- `@main` on a `struct` conforming to `App` is the whole entry point —
-  there's no `AppDelegate` class by default like UIKit. It's a Scene
-  builder, not a lifecycle callback host, which trips people coming from
-  other platforms.
-- Swift does **not** enforce filename == type name (unlike Java). That's
-  exactly how `Views/ShowDetailViewModel.swift` ended up misnamed — the
-  compiler is silent about it, so this class of bug is caught by
-  convention/discipline, not the toolchain.
-- Access control defaults to `internal` (visible anywhere in the app
-  target, invisible outside it). Doesn't matter with one target today, but
-  it's the first thing that bites you if Crow ever splits into a shared
-  package.
-
-**Deliverable:** `crow` target builds and launches to a blank screen with
-no warnings.
-
-**Self-check:**
-- [ ] Fresh clone builds with zero errors, zero warnings — not yet
-      verified in this environment (no Xcode/simulator here); verify on
-      your Mac.
-- [x] `Views/ShowDetailViewModel.swift` naming collision resolved — the
-      file is now `Views/ShowDetailView.swift`, and `ShowDetailViewModel`
-      correctly lives in `ViewModels/`.
-- [x] `approach.md` removed — the README was rewritten with real project
-      scope instead.
-
-> **Status (as of the latest push):** Circle 0 is essentially done. One
-> new hygiene gap: `.gitignore` only excludes `Config.plist` —
-> `crow/.DS_Store`, `crow/crow/.DS_Store`, and
-> `UserInterfaceState.xcuserstate` all got committed. None of those
-> should be tracked (see `NEXT_STEPS.md`).
+Each exercise lists: **Turn in** (the real file in `crow/`), **Function(s)
+required** (exact signature(s) to implement), **Spec** (what it must do),
+**Constraints**, **Swift nuance** (a language-specific gotcha that bites
+you specifically on this exercise), and **Status** (✅ done / ⚠️ partially
+done / ⬜ not started, checked against the actual code as of this update).
 
 ---
 
-## Circle 1 — Data layer: models first
+## ex00 — API key loader
 
-**Goal:** define `Show` and `Entry` as real Swift types before touching UI
-or networking. This is deliberate — 42 projects are graded on correctness
-of the core logic, not the polish, and the same applies here: get the data
-shape right first.
+**Turn in:** `crow/crow/App/Config.swift`
 
-**Concepts:** `struct` vs `class` for models, `Codable` (for decoding TMDB
-JSON later), `Identifiable` (for SwiftUI lists), value semantics.
+**Function required:**
+```swift
+static func loadAPIKey(bundle: Bundle) -> String
+```
 
-**Swift nuances:**
-- `struct` = value type (copied on assignment/pass), `class` = reference
-  type (shared). Models like `Show`/`Entry` should almost always be
-  structs — but Core Data's managed objects (Circle 3) are classes. That
-  mismatch is deliberate and you'll need explicit mapping code between the
-  two later, not a shared type.
-- `Codable`'s auto-synthesis only works when property names line up with
-  JSON keys. TMDB's JSON is snake_case (`poster_path`, `first_air_date`);
-  without `CodingKeys` or a `.convertFromSnakeCase` decoding strategy,
-  those fields silently fail to decode instead of throwing — you get
-  `nil`, not a crash, which is easy to miss.
-- Every `Optional` (`String?`) in a model is a decision you're making
-  about what "missing" means for that field (no poster image? no
-  air date yet?) — don't reach for `!` to make the type-checker happy;
-  that's deferring the decision to a future crash.
-- `Identifiable`'s `id` needs to be genuinely stable. If it's ever backed
-  by something TMDB could reuse or that changes between requests, SwiftUI
-  list diffing (Circle 4) will misbehave in ways that look like UI bugs
-  but are actually model bugs.
+**Spec:** Look up a bundled plist resource, extract `TMDB_API_KEY`, return
+it as a `String`.
 
-**Deliverable:** `Show` and `Entry` structs with the fields Crow actually
-needs (e.g. `Show`: id, title, poster URL, overview; `Entry`: show
-reference, watched date, rating/notes), plus a small `#Preview` or unit
-test that constructs one of each and prints it.
+**Constraints:** no API key hardcoded in source; the plist must be
+git-ignored; fail loudly (don't silently return `""`) if the key is
+missing.
 
-**Self-check:**
-- [x] `Show` compiles and conforms to `Identifiable` + `Codable`, with
-      `CodingKeys` mapping TMDB's snake_case (`poster_path`, `media_type`)
-      — exactly the nuance flagged above, handled correctly.
-- [ ] `Entry` — sidestepped rather than resolved. `Models/Entry.swift` is
-      still an empty stub; the "watched/queued" record is instead the
-      Core Data entity `WatchlistEntry` (see Circle 3), used directly by
-      `CoreDataService`/`DataService`. That's a legitimate design choice,
-      but it means there's no plain-Swift-struct view of an entry
-      independent of Core Data — worth a deliberate decision (see
-      `NEXT_STEPS.md`) rather than leaving `Entry.swift` stale.
-- [x] `Show` is exercised in a `#Preview` (`ShowDetailView.swift`).
+**Swift nuance:** `Bundle.main.url(forResource:withExtension:)` does a
+case-sensitive lookup at runtime even on a case-insensitive filesystem —
+`"config"` and `"Config"` are not guaranteed interchangeable.
+
+**Status:** ⚠️ Partially done — exists as `Config.apiKey`, a static
+computed property rather than a standalone function, but the logic
+matches the spec. Double-check: the code asks for `config.plist`
+(lowercase), while `.gitignore` lists `Config.plist` (capital `C`) —
+confirm the real bundled filename matches what `Bundle.main` is asked for.
 
 ---
 
-## Circle 2 — Networking: TMDBService
+## ex01 — `Show` model
 
-**Goal:** fetch real data from TMDB and decode it into `Show`.
+**Turn in:** `crow/crow/Models/Show.swift`
 
-**Concepts:** `URLSession`, `async`/`await`, `Codable` decoding of nested
-JSON, API keys and not committing them to git, error handling with
-`Result`/`throws`.
+**Functions required:**
+```swift
+struct Show: Identifiable, Codable { ... }
+var displayTitle: String { get }
+```
 
-**Swift nuances:**
-- `async`/`await` runs under structured concurrency, and a `Task` inherits
-  its caller's actor context. Kick off a network call from a SwiftUI View
-  without thinking about this and you can end up updating `@Published`
-  state off the main actor — Swift's newer strict-concurrency checking
-  will flag it, older code just does it silently and sometimes glitches.
-- `throws` in Swift is basically "one bucket" — there's no built-in typed
-  distinction between "no internet," "bad JSON," and "TMDB returned a
-  401." You have to define your own error enum (e.g. `TMDBError`) if you
-  want the UI to react differently to each case, or every failure looks
-  the same to the caller.
-- `URL(string: "...")!` on a hand-built query string is everywhere in
-  tutorials and is a real crash risk — a show title with an unescaped
-  character in a search query can make the initializer return `nil`.
-  Percent-encode user input and handle the `nil` case instead of forcing.
+**Spec:** Decode a TMDB search result (movie or TV, hence both `title`
+and `name` being optional) into `Show`, mapping TMDB's snake_case JSON
+keys (`poster_path`, `media_type`) via `CodingKeys`. Add a `displayTitle`
+computed property returning `title ?? name ?? "Unknown"`.
 
-**Deliverable:** `TMDBService.searchShows(query:)` (or similar) that hits
-the real TMDB API and returns `[Show]`, callable from a scratch/test
-target or a temporary debug button.
+**Constraints:** exactly one implementation of the title-fallback logic —
+it should not be hand-written again anywhere else in the app.
 
-**Self-check:**
-- [x] A real network call returns real decoded `Show` values —
-      `TMDBService.searchShows` hits `search/multi` and decodes into
-      `[Show]` via `TMDBResponse`.
-- [x] API key is read from a git-ignored config (`Config.swift` reads
-      `TMDB_API_KEY` from a bundled plist, and that plist is git-ignored)
-      — but double check the exact filename: `Config.swift` looks for a
-      bundle resource named `config.plist` (lowercase), while
-      `.gitignore` lists `crow/crow/App/Config.plist` (capital C).
-      Resource lookups are case-sensitive at runtime even when your
-      filesystem isn't — confirm the actual file in Xcode matches what
-      `Bundle.main.url(forResource:)` is asking for.
-- [ ] Network failures are **not yet handled** — this is the exact
-      "one throws bucket" nuance above, but worse: in
-      `TMDBService.searchShows`, both `guard let data = data else { return }`
-      and `guard error == nil else { return }` return *without calling
-      `completion`*. On a failed request, `SearchViewModel.isLoading`
-      never flips back to `false` — the UI is stuck "loading" forever
-      with no error shown. Real, reproducible bug (turn off networking
-      and search) — see `NEXT_STEPS.md`.
+**Swift nuance:** `Codable` auto-synthesis silently fails a single field
+to `nil` on a key mismatch instead of throwing — it won't tell you which
+field, so a wrong `CodingKeys` case reads as "the API just doesn't return
+that," not as a compile-time or even runtime error.
+
+**Status:** ⚠️ Partially done — `Show` itself is fully implemented and
+correctly decodes. `displayTitle` doesn't exist yet: `show.title ?? show.name ?? "Unknown"`
+is currently hand-written twice — in `SearchView.swift` and
+`ShowDetailView.swift` — which is exactly the duplication this exercise
+exists to remove.
 
 ---
 
-## Circle 3 — Persistence: CoreDataService
+## ex02 — `WatchStatus` enum
 
-**Goal:** entries and watchlist survive an app relaunch.
+**Turn in:** `crow/crow/App/WatchStatus.swift`
 
-**Concepts:** Core Data stack setup (`NSPersistentContainer`), mapping
-`Show`/`Entry` structs to managed objects, basic CRUD, why persistence is
-usually wrapped behind a service rather than called straight from views.
+**Functions required:**
+```swift
+enum WatchStatus: String, CaseIterable { ... }
+var displayLabel: String { get }
+```
 
-**Swift nuances:**
-- `NSManagedObject` subclasses are classes with implicit mutability and
-  thread affinity tied to the `NSManagedObjectContext` that created them —
-  a real clash with the value-type `Show`/`Entry` structs from Circle 1.
-  You need explicit two-way mapping functions between them; don't be
-  tempted to make `Show` itself a managed object just to avoid writing
-  the mapping code, or your model layer becomes tied to Core Data forever.
-- Contexts aren't safe to share across threads. A background fetch/save
-  needs its own context (`container.performBackgroundTask { ... }`) —
-  skip this and the classic symptom is "I saved it but the UI doesn't
-  show it" because the main context doesn't know about the change yet.
-- Core Data errors from `save()` are easy to silently swallow with
-  `try?`. Do that during Circle 3 and a full disk or a model migration
-  failure just... does nothing, with no signal to the user.
+**Spec:** Four cases — `queued`, `watching`, `paused`, `watched`. Add a
+`displayLabel` computed property returning a UI-friendly, capitalized
+string for each case.
 
-**Deliverable:** add a `Show` to a watchlist, kill the app, relaunch, watch
-list still shows it.
+**Swift nuance:** a `String`-backed enum's `.rawValue` is a serialization
+detail, not a display value — printing `.rawValue` directly to the UI
+(which is what happens today) works by accident only because the raw
+values happen to look presentable lowercase.
 
-**Self-check:**
-- [x] Save/fetch/delete/update all go through `CoreDataService`
-      (`saveShow`, `fetchWatchlistEntries`, `deleteWatchlistEntry`,
-      `updateWatchlistEntry`) — no ad hoc context calls elsewhere.
-- [ ] Data surviving a full relaunch is implemented but not yet verified
-      by actually killing and reopening the app.
-- [x] `DataService` composes `TMDBService` + `CoreDataService` correctly —
-      ViewModels only ever call `DataService`.
-
-> **Gap worth flagging now, not later:** the README promises "CoreData +
-> CloudKit for storage," which matters a lot here since Crow's whole
-> premise is a *shared* log between two people. `PersistenceController`
-> currently uses a plain `NSPersistentContainer`, not
-> `NSPersistentCloudKitContainer` — there's no sync wired up yet. That's a
-> Circle 3/4 boundary decision, not a bug, but it's the kind of thing
-> that's much cheaper to add now (matching `WatchlistEntry`'s Core Data
-> model to CloudKit's constraints — e.g. all attributes must be optional
-> or have defaults, no non-optional relationships) than after Circle 4's
-> UI is built on top of it.
+**Status:** ⚠️ Partially done — the enum is implemented; `displayLabel`
+doesn't exist. `ShowDetailView.swift`'s status picker currently renders
+raw `status.rawValue` strings (`"queued"`, not `"Queued"`).
 
 ---
 
-## Circle 4 — UI & state: wire the screens
+## ex03 — TMDB URL builder
 
-**Goal:** Home, Search, Watchlist, and Show Detail are real, navigable
-screens backed by their ViewModels and `DataService`.
+**Turn in:** `crow/crow/Services/TMDBService.swift`
 
-**Concepts:** `@StateObject`/`@ObservedObject`, `ObservableObject` +
-`@Published`, SwiftUI navigation (`NavigationStack`), passing data between
-views, MVVM data flow (View → ViewModel → DataService → back).
+**Function required:**
+```swift
+private func urlBuilder(query: String, service: String) -> URL?
+```
 
-**Swift nuances:**
-- `@StateObject` vs `@ObservedObject` is an ownership question, not a
-  style choice: use `@StateObject` in the view that *creates* the
-  ViewModel, `@ObservedObject` in views that just *receive* one. Get it
-  backwards and SwiftUI can silently recreate your ViewModel on every
-  re-render, quietly resetting state (a search field that keeps clearing
-  itself is the classic symptom).
-- `@Published` only guarantees the update happens on the view side
-  correctly if the mutation itself happens on the main actor. Combined
-  with Circle 2's `async` networking, mark ViewModels `@MainActor` (or
-  explicitly hop back with `await MainActor.run { ... }`) so a background
-  network callback doesn't touch `@Published` state off-thread.
-- SwiftUI views are structs, recreated constantly and cheaply — that's
-  the model, not a performance bug. Coming from UIKit (or most other UI
-  frameworks) where views are long-lived objects, this is the single
-  biggest mental shift in Circle 4.
+**Spec:** Build a percent-encoded TMDB API URL from a base URL, an
+endpoint path (e.g. `"search/multi"`), the API key, and a query string.
 
-**Deliverable:** end-to-end flow — search a show, view its detail, add it
-to the watchlist or log an entry, see it reflected on Home.
+**Constraints:** no force-unwrapped `URL(string:)!` — return `nil` on a
+malformed URL instead of crashing.
 
-**Self-check:**
-- [ ] No unit tests exist yet for any ViewModel (no test target in the
-      project so far).
-- [x] Navigation is real, not previews-only: `ContentView`'s `TabView`
-      wires Home/Search/Watchlist, and `SearchView` → `ShowDetailView` via
-      `NavigationLink`. Note `HomeView` and `WatchlistView` are still
-      literally "Hello, World!" placeholders — reachable, not built.
-- [ ] Loading/empty states are not handled yet: `SearchViewModel.isLoading`
-      exists but `SearchView` never reads it (no spinner/empty-results
-      state), and `WatchlistView` has no content at all yet.
+**Swift nuance:** `.addingPercentEncoding(withAllowedCharacters:)` returns
+an `Optional` for a reason — some character sets genuinely can't encode
+certain input; falling back to `""` (as the current code does) silently
+sends a broken query instead of failing visibly.
 
-> **Two real bugs found in `ShowDetailView.swift` while reviewing this
-> circle** — good examples of the `@Published`/ownership nuances above,
-> not hypothetical ones:
-> 1. `.onAppear { var watchlistEntry = viewModel.fetchWatchlistEntry() }`
->    assigns into a **local** `var`, not `viewModel.watchlistEntry` (the
->    actual `@Published` property the view reads below). The fetch result
->    is discarded — so the "already in your watchlist" branch can never
->    render, even for a show you've already added. Should be
->    `viewModel.watchlistEntry = viewModel.fetchWatchlistEntry()`.
-> 2. There are two "Add" buttons: one inside the
->    `if let entry = viewModel.watchlistEntry { ... } else { Button("Add") ... }`
->    block, and a second, unconditional `Button("Add")` right below it
->    that opens the same status-picker sheet. Looks like leftover code
->    from before the conditional was added — worth deleting one.
->
-> Also worth noting: `SearchViewModel`/`TMDBService` use a completion-
-> handler + manual `DispatchQueue.main.async` rather than `async`/`await`
-> — a perfectly valid alternative to the pattern described in Circle 2's
-> nuances, just flagging that the code took the callback route, so the
-> "mark ViewModels `@MainActor`" advice above doesn't directly apply here
-> (the manual dispatch is doing that job instead).
+**Status:** ✅ Done — implemented, percent-encodes the query, returns
+`URL?` without force-unwrapping.
 
 ---
 
-## Circle 5 — Polish, tests, and ship-readiness
+## ex04 — TMDB search call
 
-**Goal:** the app is something you'd actually put on your own phone daily.
+**Turn in:** `crow/crow/Services/TMDBService.swift`
 
-**Concepts:** unit tests for ViewModels/services, SwiftUI previews for
-every screen state, basic accessibility (Dynamic Type, VoiceOver labels),
-app icon/launch screen, TestFlight basics.
+**Function required:**
+```swift
+func searchShows(query: String, completion: @escaping (Result<[Show], Error>) -> Void)
+```
 
-**Swift nuances:**
-- Force-unwraps (`!`), `try!`, and `as!` are exactly what a ship-readiness
-  pass should grep for. Swift makes unsafe operations opt-in and
-  syntactically visible (unlike languages with implicit null) — so this
-  audit is a literal text search across the codebase, not a vague "look
-  for bugs" pass.
-- XCTest shares Core Data's persistent store across test methods unless
-  you explicitly point tests at an in-memory store
-  (`NSPersistentContainer` with `/dev/null` or `.inMemory` type). Skip
-  this and tests pass/fail depending on run order — a classic false lead
-  when a test "randomly" starts failing.
-- Dynamic Type and VoiceOver aren't optional extras bolted on at the end —
-  SwiftUI gives you most of it for free (`Text`, `Label`, semantic colors)
-  *if* you used those instead of hardcoded fonts/sizes/colors back in
-  Circle 4. This is the circle where you find out which shortcuts from
-  earlier now cost you.
+**Spec:** Call `search/multi`, decode the response into `[Show]`. Define
+a small `TMDBError` enum (e.g. `.network(Error)`, `.decoding(Error)`,
+`.badURL`) instead of swallowing failures as a bare `print`.
 
-**Deliverable:** installed via TestFlight (or a personal device build) and
-used for a real week of tracking what you watch.
+**Constraints:** `completion` is called **exactly once**, on every single
+path through the function — success, decode failure, and network failure
+all included. No path may return without calling it.
 
-**Self-check:**
-- [ ] Core flows have test coverage.
-- [ ] No force-unwraps left on paths that can realistically fail (network,
-      Core Data, user input).
-- [ ] You've dogfooded it for at least a few days without opening Xcode to
-      fix a crash.
+**Swift nuance:** `throws`/`Result` in Swift doesn't force you to handle
+every failure mode the way a sum-type-checked language might — it's
+entirely possible (and, in the current code, actually happening) to write
+a `guard ... else { return }` that compiles cleanly but drops the
+completion callback on the floor.
+
+**Status:** ⚠️ Partially done — implemented with a plain
+`([Show]) -> Void` completion (not yet `Result`-based), and per
+`PROGRESS.md` it currently returns without calling `completion` at all on
+a failed request or decode error. That's the real bug behind
+`SearchViewModel.isLoading` getting stuck `true` — this exercise is the
+fix.
 
 ---
 
-## After Circle 5
+## ex05 — Core Data stack
 
-Treat this like finishing tronc commun — you've got a working project and
-a much better sense of what you don't know. From here it's your call:
-richer features (stats, recommendations, sharing), App Store submission,
-or folding lessons learned back into how you approach the next 42 project.
+**Turn in:** `crow/crow/Persistence/PersistenceController.swift`
+
+**Function required:**
+```swift
+init()
+```
+
+**Spec:** Stand up the Core Data stack — load an `NSPersistentContainer`
+named `"CrowModel"` and load its persistent store, failing loudly
+(`fatalError`) if the store can't load.
+
+**Swift nuance:** `NSPersistentContainer` is a reference type wrapped in a
+`struct` here (`PersistenceController`) — fine, since you're only ever
+handing out the one `shared` instance, but worth noticing: the struct
+itself has no real value semantics, it's just a namespace around a class.
+
+**Status:** ✅ Done — implemented exactly to spec. Not yet CloudKit-backed
+(see ex12).
+
+---
+
+## ex06 — Core Data CRUD
+
+**Turn in:** `crow/crow/Services/CoreDataService.swift`
+
+**Functions required:**
+```swift
+func saveShow(show: Show, status: WatchStatus)
+func fetchWatchlistEntries() -> [WatchlistEntry]
+func deleteWatchlistEntry(watchlistEntry: WatchlistEntry)
+func updateWatchlistEntry(watchlistEntry: WatchlistEntry, status: String?, rating: Double?)
+```
+
+**Spec:** All four operate on `PersistenceController.shared.container.viewContext`.
+Every `context.save()` call is wrapped in `do/catch`.
+
+**Swift nuance:** `WatchlistEntry` is an `NSManagedObject` subclass — a
+class, with thread affinity to the context that created it — while
+`Show`/`Entry` (ex01) are structs. `saveShow` is the seam where that
+mapping happens; don't be tempted to make `Show` itself a managed object
+to avoid writing it.
+
+**Status:** ✅ Done — all four implemented, and only ever called through
+`DataService` (ex07), never ad hoc.
+
+---
+
+## ex07 — `DataService` facade
+
+**Turn in:** `crow/crow/Services/DataService.swift`
+
+**Functions required:**
+```swift
+func searchShows(query: String, completion: @escaping ([Show]) -> Void)
+func saveShow(show: Show, status: WatchStatus)
+func fetchWatchlistEntries() -> [WatchlistEntry]
+func fetchWatchlistEntry(for show: Show) -> WatchlistEntry?
+```
+
+**Spec:** The only object ViewModels are allowed to talk to — composes
+`TMDBService` (remote) and `CoreDataService` (local) behind one interface.
+
+**Constraints:** no ViewModel may import or call `TMDBService`/
+`CoreDataService` directly.
+
+**Status:** ✅ Done.
+
+---
+
+## ex08 — `SearchViewModel`
+
+**Turn in:** `crow/crow/ViewModels/SearchViewModel.swift`
+
+**Function required:**
+```swift
+func searchShows()
+```
+
+**Spec:** `@Published var query`, `results`, `isLoading`. Calling
+`searchShows()` sets `isLoading = true`, calls `DataService.searchShows`,
+and — on **every** completion path — sets `isLoading = false` back on the
+main thread.
+
+**Swift nuance:** `@Published` updates must land on the main actor for
+SwiftUI to pick them up reliably; the manual `DispatchQueue.main.async`
+here is doing that job in place of `@MainActor`, which is a legitimate
+alternative — just note it's manual, so it's only as safe as every call
+site remembering to wrap it.
+
+**Status:** ⚠️ Partially done — implemented correctly, but inherits ex04's
+bug: since `TMDBService.searchShows` doesn't always call its completion,
+`isLoading` can get stuck `true` with no way for this ViewModel to know.
+
+---
+
+## ex09 — `ShowDetailViewModel`
+
+**Turn in:** `crow/crow/ViewModels/ShowDetailViewModel.swift`
+
+**Functions required:**
+```swift
+func saveShow()
+func fetchWatchlistEntry() -> WatchlistEntry?
+func isShowInWatchlist(show: Show) -> Bool
+```
+
+**Spec:** `@Published var watchlistEntry`, `@Published var status`.
+`fetchWatchlistEntry()` looks up whether the current `show` is already
+saved.
+
+**Status:** ✅ Done in the ViewModel itself — see ex10 for why it's not
+fully working end to end yet.
+
+---
+
+## ex10 — Wire `ShowDetailView` to its ViewModel
+
+**Turn in:** `crow/crow/Views/ShowDetailView.swift`
+
+**Function required:**
+```swift
+.onAppear { viewModel.watchlistEntry = viewModel.fetchWatchlistEntry() }
+```
+
+**Spec:** On appear, the view must assign the result of
+`fetchWatchlistEntry()` into the ViewModel's `@Published var watchlistEntry`
+so the "already in your watchlist" branch renders correctly. Exactly one
+"Add" button/sheet, not two.
+
+**Swift nuance:** `var watchlistEntry = viewModel.fetchWatchlistEntry()`
+inside `.onAppear` declares a **new local variable** that shadows nothing
+and is discarded at the end of the closure — Swift won't warn you that
+you probably meant to write `viewModel.watchlistEntry = ...`, because
+declaring an unused local is completely legal.
+
+**Status:** ⬜ Not started — this is the real bug from `PROGRESS.md`: the
+current code does exactly the local-`var` mistake described above, so the
+"already saved" state never renders, and there's a duplicate,
+unconditional second "Add" button left over below the correct one.
+
+---
+
+## ex11 — `HomeView` / `WatchlistView`
+
+**Turn in:** `crow/crow/Views/HomeView.swift`, `crow/crow/Views/WatchlistView.swift`,
+`crow/crow/ViewModels/HomeViewModel.swift`
+
+**Functions required:**
+```swift
+// HomeViewModel
+func loadRecentActivity() -> [WatchlistEntry]
+
+// a ViewModel backing WatchlistView (doesn't exist yet — create one)
+func loadWatchlist() -> [WatchlistEntry]
+```
+
+**Spec:** Both screens currently render literal `"Hello, World!"`. Replace
+with real data pulled through `DataService.fetchWatchlistEntries()`, with
+an explicit empty-state (no entries yet) rather than a blank screen.
+
+**Status:** ⬜ Not started.
+
+---
+
+## ex12 (bonus) — CloudKit sync
+
+**Turn in:** `crow/crow/Persistence/PersistenceController.swift`
+
+**Function required:**
+```swift
+init() // migrated to NSPersistentCloudKitContainer
+```
+
+**Spec:** Swap `NSPersistentContainer` for `NSPersistentCloudKitContainer`
+so the watchlist actually syncs between you and your wife, per the
+README's stated storage plan. Verify the `WatchlistEntry` Core Data model
+satisfies CloudKit's constraints first (every attribute optional or has a
+default; no non-optional relationships) — check before changing the
+container type, not after.
+
+**Status:** ⬜ Not started — flagged as a gap in `PROGRESS.md`: the README
+promises CloudKit, the code doesn't have it yet.
+
+---
+
+## After ex12
+
+Same as finishing tronc commun: you've got a working, mostly-passing
+project and a much clearer sense of what's still soft (no tests, no
+accessibility pass). From here: add exercises for test coverage and
+polish as you hit them, or fold what this taught you back into how you
+approach the next 42 project.

@@ -3,7 +3,7 @@
 _Last updated: 2026-07-20 (after "added persistence" / "added gitignore" /
 "udpate" commits on `main`)_
 
-## Stage: Ideation → Circle 0–1 done, Circle 2–3 mostly done, Circle 4 started
+## Stage: Ideation → ex00–ex09 mostly done, ex10–ex12 not started
 
 The README's scope is now concrete: Crow is a **shared** watch log (you +
 your wife) with search, quick logging of watched/queued shows, lightweight
@@ -45,9 +45,9 @@ crow/crow/CrowModel.xcdatamodeld/ WatchlistEntry entity: id, title, mediaType, p
                                   status, rating, notes — implemented
 ```
 
-Detailed per-circle status (what's checked off, what's not, and why) now
-lives in `LEARNING_PATH.md` — this file is the summary, that file is the
-source of truth per circle.
+Detailed per-exercise status (`ex00`–`ex12`: what's checked off, what's
+not, and why) now lives in `LEARNING_PATH.md` — this file is the summary,
+that file is the source of truth per exercise.
 
 ## Real bugs found while reviewing this push
 
@@ -72,7 +72,7 @@ source of truth per circle.
 - **CloudKit.** The README commits to "CoreData + CloudKit for storage,"
   which is central to the shared-with-my-wife premise, but
   `PersistenceController` is a plain `NSPersistentContainer` today, not
-  `NSPersistentCloudKitContainer`. Worth wiring up before Circle 4's UI
+  `NSPersistentCloudKitContainer` (ex12). Worth wiring up before ex11's UI
   goes much further, since CloudKit constrains the Core Data model
   (optional attributes, no non-optional relationships) and retrofitting
   is more painful than building it in.
