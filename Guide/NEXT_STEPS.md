@@ -1,9 +1,8 @@
 # Next Steps
 
 Updated after the "added persistence" / "added gitignore" / "udpate"
-commits. `LEARNING_PATH.md` is now a numbered exercise sheet (`ex00`–`ex12`);
-this list is the same work, ordered for doing rather than for reading.
-See `PROGRESS.md` for the full state.
+commits. `V00.md` is the numbered exercise sheet (`ex00`–`ex11`); this
+list is the same work, ordered for doing rather than for reading.
 
 ## Fix first (real bugs, small diffs)
 
@@ -33,43 +32,29 @@ See `PROGRESS.md` for the full state.
 5. **`Entry.swift`** — decide whether it stays (as a Core-Data-independent
    struct, useful for previews/tests) or goes (since `WatchlistEntry`
    already covers the record). Either way, stop leaving it as a dangling
-   empty stub. Not its own numbered exercise since it's a decision, not a
-   function to write.
-6. **ex12 — CloudKit.** The README commits to CoreData + CloudKit, which
-   matters for the shared-log premise. Migrate `PersistenceController`
-   from `NSPersistentContainer` to `NSPersistentCloudKitContainer`, and
-   check the `WatchlistEntry` model against CloudKit's constraints
-   (attributes need defaults/optionality) before ex11's UI is built out
-   further on top of the current local-only store.
+   empty stub.
 
 ## ex01 / ex02 (quick wins)
 
-7. Add `Show.displayTitle` and `WatchStatus.displayLabel` (ex01, ex02) —
+6. Add `Show.displayTitle` and `WatchStatus.displayLabel` (ex01, ex02) —
    small, and they immediately remove the duplicated title-fallback logic
    in `SearchView.swift`/`ShowDetailView.swift` and the raw-rawValue
    status text in `ShowDetailView.swift`.
 
 ## ex11 (continue)
 
-8. Build out `HomeView`/`HomeViewModel` and `WatchlistView` for real —
+7. Build out `HomeView`/`HomeViewModel` and `WatchlistView` for real —
    both are still "Hello, World!" placeholders. `WatchlistView` should
    read from `DataService.fetchWatchlistEntries()`.
-9. Wire `SearchViewModel.isLoading` into `SearchView` (a spinner) and add
+8. Wire `SearchViewModel.isLoading` into `SearchView` (a spinner) and add
    an empty-results state; `WatchlistView` needs an empty-watchlist state
    too.
-10. Once Home/Watchlist are real, re-check ex11's status in
-    `LEARNING_PATH.md` — should read ✅.
+9. Once Home/Watchlist are real, re-check ex11's status in `V00.md` —
+   should read ✅.
 
-## After ex12
+## Once V00 is done
 
-11. No test target exists yet. Once ex11/ex12 settle, add one and start
-    with `SearchViewModel`/`ShowDetailViewModel` (ex08/ex09) — they're
-    pure logic with an injectable `DataService`, straightforward to test
-    in isolation.
-
-## Housekeeping
-
-- Keep `PROGRESS.md` no more than a session or two stale — it's the
-  written record for exactly the kind of drift this update just went
-  through (Guide said "empty stub," code had already moved to
-  persistence + a working search screen).
+10. No test target exists yet. Add one and start with
+    `SearchViewModel`/`ShowDetailViewModel` (ex08/ex09) — they're pure
+    logic with an injectable `DataService`, straightforward to test in
+    isolation.
